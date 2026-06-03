@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ILO-UvA Kunstanalyse Model — Interactief Naslagwerk</title>
+    <style>
+        /* ==========================================================================
+           1. CSS THEME VARIABELEN (Bovenaan aanpasbaar)
+           ========================================================================== */
+        :root {
+            /* Achtergrondkleuren per fase */
+            --color-phase-1: #2c3e50;          /* Fase I: Beschrijven (Klassiek Slate) */
+            --color-phase-2: #16a085;          /* Fase II: Analyseren (Diep Teal) */
+            --color-phase-3: #5d6d7e;          /* Fase III: Interpreteren (Gematigd Grijsblauw) */
+
+            /* Basiskleuren per discipline */
+            --color-disp-beeldend: #4a2e80;     /* Beeldende Kunst (Diep Indigo) */
+            --color-disp-architectuur: #a0522d;  /* Architectuur (Terracotta) */
+            --color-disp-fotografie: #2b5c8f;   /* Fotografie (Gekleurd Leisteen) */
+            --color-disp-film: #8b1e1e;         /* Film (Klassiek Kastanjerood) */
+            --color-disp-muziek: #1e5a38;        /* Muziek (Donker Mosgroen) */
+            --color-disp-dans: #b87333;          /* Dans (Warm Koper) */
+            --color-disp-drama: #166d66;         /* Drama/Theater (Smaragd-Teal) */
+
+            /* Algemene UI & Typografie Kleuren */
+            --color-bg-main: #fafafa;
+            --color-text-light: #ffffff;
+            --color-text-dark: #1c2833;
+            --color-hover-overlay: rgba(255, 255, 255, 0.12);
+            --color-card-border: rgba(255, 255, 255, 0.1);
+            
+            /* Overgangssnelheid en animatiecurve */
+            --transition-speed: 0.55s;
+            --transition-curve: cubic-bezier(0.25, 1, 0.5, 1);
+        }
+
+        /* Base Resets & Typografie */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body, html {
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--color-bg-main);
+            color: var(--color-text-dark);
+        }
+
+        h1, h2, h3 {
+            font-family: 'Georgia', 'Times New Roman', serif;
+            font-weight: 400;
+        }
+
+        /* Hoofd-app Container (Paginavullend 100vh) */
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* ==========================================================================
+           2. INITIALE INSTELLING (HOMESCREEN - EXACTE 50/50 SPLIT)
+           ========================================================================== */
+        .phases-container {
+            display: flex;
+            flex-direction: column;
+            flex: 1 1 50%;
+            width: 100%;
+            transition: flex var(--transition-speed) var(--transition-curve), 
+                        flex-direction var(--transition-speed) var(--transition-curve);
+        }
+
+        .disciplines-container {
+            display: flex;
+            flex-direction: row;
+            flex: 1 1 50%;
+            width: 100%;
+            transition: flex var(--transition-speed) var(--transition-curve),
+                        height var(--transition-speed) var(--transition-curve);
+        }
+
+        /* Individuele Kaart Instellingen */
+        .phase-card, .discipline-card {
+            position: relative;
+            overflow: hidden;
+            color: var(--color-text-light);
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            transition: flex var(--transition-speed) var(--transition-curve), 
+                        background-color var(--transition-speed) var(--transition-curve);
+            cursor: pointer;
+        }
+
+        .phase-card { border-bottom: 1px solid var(--color-card-border); }
+        .discipline-card { border-right: 1px solid var(--color-card-border); }
+        .discipline-card:last-child { border-right: none; }
+
+        /* Kleurtoewijzing via CSS variabelen */
+        #phase-1 { background-color: var(--color-phase-1); }
+        #phase-2 { background-color: var(--color-phase-2); }
+        #phase-3 { background-color: var(--color-phase-3); }
+
+        #disp-beeldend { background-color: var(--color-disp-beeldend); }
+        #disp-architectuur { background-color: var(--color-disp-architectuur); }
+        #disp-fotografie { background-color: var(--color-disp-fotografie); }
+        #disp-film { background-color: var(--color-disp-film); }
+        #disp-muziek { background-color: var(--color-disp-muziek); }
+        #disp-dans { background-color: var(--color-disp-dans); }
+        #disp-drama { background-color: var(--color-disp-drama); }
+
+        /* Homescreen Titels & Status */
+        .card-idle-view {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100%;
+            width: 100%;
+            text-align: center;
+            padding: 20px;
+            user-select: none;
+        }
+
+        .phase-card .card-idle-view h2 { font-size: 1.6rem; letter-spacing: 0.5px; white-space: nowrap; }
+        .discipline-card .card-idle-view h3 { font-size: 1.3rem; letter-spacing: 0.5px; white-space: nowrap; }
+
+        .card-idle-view .subtitle {
+            font-size: 0.85rem;
+            opacity: 0.75;
+            font-style: italic;
+            font-family: 'Georgia', serif;
+            margin-top: 5px;
+        }
+
+        /* Inhoudsweergave (Verborgen bij start) */
+        .card-expanded-view {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+            width: 100%;
+            padding: 40px;
+            opacity: 0;
+            transition: opacity 0.3s ease var(--transition-speed);
+        }
+
+        /* Hover-effecten op actieve/klikbare elementen */
+        .phase-card:hover, .discipline-card:hover { 
+            background-image: linear-gradient(var(--color-hover-overlay), var(--color-hover-overlay)); 
+        }
+
+        /* ==========================================================================
+           3. INTERACTIE- EN NAVIGATIEMECHANISME (Direct schakelen tussen modi)
+           ========================================================================== */
+        
+        /* --- MODUS: EEN FASE IS GEOPEND (Disciplines worden balk onderaan) --- */
+        .state-phase-active .phases-container { flex: 1 1 calc(100vh - 45px); }
+        .state-phase-active .disciplines-container { flex: 0 0 45px; } /* Sluit naadloos aan onderaan */
+
+        /* De dunnere ingeklapte fasen */
+        .state-phase-active .phase-card.collapsed { flex: 0 0 45px; }
+        .state-phase-active .phase-card.collapsed .card-idle-view {
+            flex-direction: row;
+            justify-content: flex-start;
+            padding-left: 30px;
+        }
+        .state-phase-active .phase-card.collapsed .card-idle-view h2 { font-size: 1rem; }
+        .state-phase-active .phase-card.collapsed .card-idle-view .subtitle { display: none; }
+        
+        /* De geopende fase */
+        .state-phase-active .phase-card.expanded { flex: 1; cursor: default; background-image: none; }
+        .state-phase-active .phase-card.expanded .card-idle-view { display: none; }
+        .state-phase-active .phase-card.expanded .card-expanded-view { display: flex; opacity: 1; }
+
+        /* De disciplines onderaan gedragen zich nu als klikbare horizontale tabbladen */
+        .state-phase-active .disciplines-container .discipline-card { flex: 1; }
+        .state-phase-active .disciplines-container .discipline-card .card-idle-view {
+            flex-direction: row;
+            justify-content: center;
+            padding: 0 5px;
+        }
+        .state-phase-active .disciplines-container .discipline-card h3 { font-size: 0.9rem; font-weight: 600; }
+        .state-phase-active .disciplines-container .discipline-card .subtitle { display: none; }
+
+
+        /* --- MODUS: EEN DISCIPLINE IS GEOPEND (Fasen worden balk bovenaan) --- */
+        .state-discipline-active .phases-container { 
+            flex: 0 0 45px; 
+            flex-direction: row; /* Verandert in dunne horizontale balk */
+        }
+        .state-discipline-active .disciplines-container { flex: 1 1 calc(100vh - 45px); }
+
+        /* De 3 fasen veranderen bovenaan in klikbare tabbladen */
+        .state-discipline-active .phase-card {
+            flex: 1;
+            border-bottom: none;
+            border-right: 1px solid var(--color-card-border);
+        }
+        .state-discipline-active .phase-card:last-child { border-right: none; }
+        .state-discipline-active .phase-card .card-idle-view {
+            flex-direction: row;
+            gap: 10px;
+            padding: 0 15px;
+        }
+        .state-discipline-active .phase-card .card-idle-view h2 { font-size: 0.95rem; font-weight: 600; }
+        .state-discipline-active .phase-card .card-idle-view .subtitle { display: none; }
+
+        /* De dunnere ingeklapte disciplines aan de zijkanten */
+        .state-discipline-active .discipline-card.collapsed { flex: 0 0 45px; }
+        .state-discipline-active .discipline-card.collapsed .card-idle-view {
+            writing-mode: vertical-lr; /* Tekst wordt verticaal leesbaar */
+            text-orientation: mixed;
+            transform: rotate(180deg);
+            padding: 15px 0;
+        }
+        .state-discipline-active .discipline-card.collapsed .card-idle-view h3 {
+            font-size: 1.05rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .state-discipline-active .discipline-card.collapsed .card-idle-view .subtitle { display: none; }
+
+        /* De geopende discipline */
+        .state-discipline-active .discipline-card.expanded { flex: 1; cursor: default; background-image: none; }
+        .state-discipline-active .discipline-card.expanded .card-idle-view { display: none; }
+        .state-discipline-active .discipline-card.expanded .card-expanded-view { display: flex; opacity: 1; }
+
+
+        /* Layout Elementen Binnen Open Panels (Header & Sluitknop) */
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+            padding-bottom: 16px;
+            margin-bottom: 24px;
+        }
+        .card-header h2, .card-header h3 { font-size: 2.2rem; letter-spacing: 0.5px; }
+        .close-btn {
+            background: none;
+            border: none;
+            color: var(--color-text-light);
+            font-size: 2.6rem;
+            cursor: pointer;
+            line-height: 1;
+            opacity: 0.65;
+            transition: transform 0.25s ease, opacity 0.25s ease;
+        }
+        .close-btn:hover { transform: rotate(90deg); opacity: 1; }
+
+        .card-body {
+            flex: 1;
+            overflow-y: auto;
+            padding-right: 12px;
+        }
+
+        /* Custom Scrollbar voor de open panelen */
+        .card-body::-webkit-scrollbar { width: 6px; }
+        .card-body::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.03); }
+        .card-body::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.25); border-radius: 3px; }
+
+        /* ==========================================================================
+           4. SUB-ACCORDEONS (Materiaalspecifieke Begrippenlijsten)
+           ========================================================================== */
+        .accordion-item {
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            background-color: rgba(255, 255, 255, 0.03);
+            margin-bottom: 14px;
+            border-radius: 5px;
+            overflow: hidden;
+            transition: background-color 0.3s ease;
+        }
+        .accordion-item:hover { background-color: rgba(255, 255, 255, 0.07); }
+        .accordion-header {
+            padding: 18px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            user-select: none;
+        }
+        .accordion-header h4 {
+            font-family: 'Georgia', serif;
+            font-size: 1.2rem;
+            font-weight: 400;
+            letter-spacing: 0.5px;
+        }
+        .accordion-header .arrow {
+            font-size: 0.85rem;
+            transition: transform 0.3s ease;
+            opacity: 0.7;
+        }
+        .accordion-item.active .accordion-header {
+            background-color: rgba(255, 255, 255, 0.08);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .accordion-item.active .arrow { transform: rotate(180deg); }
+        .accordion-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.35s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+        .accordion-content-inner {
+            padding: 24px;
+            font-size: 0.98rem;
+            line-height: 1.65;
+            color: rgba(255, 255, 255, 0.92);
+        }
+        .accordion-content-inner p { margin-bottom: 12px; }
+        .accordion-content-inner ul { margin-left: 24px; margin-top: 8px; }
+        .accordion-content-inner li { margin-bottom: 6px; }
+    </style>
+</head>
+<body class="state-home">
+
+    <div class="app-container" id="appContainer">
+        
+        <div class="phases-container" id="phasesWrapper">
+            
+            <div class="phase-card" id="phase-1">
+                <div class="card-idle-view">
+                    <h2>Fase I: Beschrijven</h2>
+                    <p class="subtitle">Vorm • Verhaal • Functie • Context</p>
+                </div>
+                <div class="card-expanded-view">
+                    <div class="card-header">
+                        <h2>Fase I: Beschrijven</h2>
+                        <button class="close-btn" onclick="resetApp(event)">&times;</button>
+                    </div>
+                    <div class="card-body">
+                        <p style="margin-bottom: 24px; font-style: italic; opacity: 0.9;">Je start altijd observerend en objectief (zonder waardeoordeel). Beschrijf nauwkeurig wat er feitelijk te zien of te horen is.</p>
+                        <div class="accordion-group">
+                            <div class="accordion-item">
+                                <div class="accordion-header" onclick="toggleAccordion(this)">
+                                    <h4>Vorm – Beschrijven HOE?</h4>
+                                    <span class="arrow">&#9662;</span>
+                                </div>
+                                <div class="accordion-content">
+                                    <div class="accordion-content-inner">
+                                        <p>Het registreren van de formele, disciplinespecifieke middelen van het werk.</p>
+                                        <ul>
+                                            <li>Breng de meest opvallende en bepalende vormgevingsaspecten in kaart.</li>
+                                            <li>Gebruik de terminologie uit de bijbehorende discipline-panelen hieronder.</li>
+                                            <li>Onthoud: beschrijf enkel de pure vormgeving, ken er nog geen betekenis aan toe.</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <div class="accordion-header" onclick="toggleAccordion(this)">
+                                    <h4>Verhaal – Beschrijven WAT?</h4>
+                                    <span class="arrow">&#9662;</span>
+                                </div>
+                                <div class="accordion-content">
+                                    <div class="accordion-content-inner">
+                                        <p>Het beschrijven van de voorstelling, thematiek, plot of het concept.</p>
+                                        <ul>
+                                            <li>Wat is er concreet afgebeeld of hoorbaar? (Personages, taferelen, gebeurtenissen).</li>
+                                            <li>Formuleer de essentie van de voorstelling in een helder, lopend verhaal.</li>
+                                            <li>Raadpleeg bronnen om historische, iconografische of mythologische figuren correct te identificeren.</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <div class="accordion-header" onclick="toggleAccordion(this)">
+                                    <h4>Functie & Context – WAARVOOR, WAAR & WANNEER?</h4>
+                                    <span class="arrow">&#9662;</span>
+                                </div>
+                                <div class="accordion-content">
+                                    <div class="accordion-content-inner">
+                                        <p><strong>Functie:</strong> Met welk doel is het werk gemaakt? (Bijv. religieuze verering, politieke propaganda, esthetisch genot, of autonome expressie).</p>
+                                        <p><strong>Context:</strong> Waar en wanneer kwam het werk tot stand? Definieer de kunsthistorische stroming, de geografische plaats, de tijdgeest en maatschappelijke omstandigheden.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="phase-card" id="phase-2">
+                <div class="card-idle-view">
+                    <h2>Fase II: Analyseren</h2>
+                    <p class="subtitle">Samenhang • Wisselwerking • Structuur</p>
+                </div>
+                <div class="card-expanded-view">
+                    <div class="card-header">
+                        <h2>Fase II: Analyseren</h2>
+                        <button class="close-btn" onclick="resetApp(event)">&times;</button>
+                    </div>
+                    <div class="card-body">
+                        <p style="margin-bottom: 24px; font-style: italic; opacity: 0.9;">De informatie uit je objectieve beschrijving ga je nu ontleden om interne relaties en systematiek bloot te leggen.</p>
+                        <div class="accordion-group">
+                            <div class="accordion-item">
+                                <div class="accordion-header" onclick="toggleAccordion(this)">
+                                    <h4>Bestuderen van Samenhang</h4>
+                                    <span class="arrow">&#9662;</span>
+                                </div>
+                                <div class="accordion-content">
+                                    <div class="accordion-content-inner">
+                                        <p>Analyseer de actieve wisselwerking tussen de pijlers: <strong>Vorm + Verhaal + Functie + Context</strong>.</p>
+                                        <p>Onderzoek hoe specifieke keuzes in de vormgeving (bijv. een instabiele compositie) doelbewust zijn ingezet om het verhaal te versterken of aan te sluiten bij de historische context.</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <div class="accordion-header" onclick="toggleAccordion(this)">
+                                    <h4>Bewijsvoering & Patronenherkenning</h4>
+                                    <span class="arrow">&#9662;</span>
+                                </div>
+                                <div class="accordion-content">
+                                    <div class="accordion-content-inner">
+                                        <ul>
+                                            <li>Onderscheid hoofdzaken strikt van bijzaken. Prioriteer wat essentieel is.</li>
+                                            <li>Onderbouw al je analytische conclusies met harde bewijzen uit de observatie en betrouwbare expertbronnen.</li>
+                                            <li>Vergelijk het werk met andere kunstwerken van dezelfde maker om terugkerende patronen, handschrift of materiaalkeuze te ontdekken.</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="phase-card" id="phase-3">
+                <div class="card-idle-view">
+                    <h2>Fase III: Interpreteren</h2>
+                    <p class="subtitle">Betekenis • Bedoeling vs. Effect • Waarom zo?</p>
+                </div>
+                <div class="card-expanded-view">
+                    <div class="card-header">
+                        <h2>Fase III: Interpreteren</h2>
+                        <button class="close-btn" onclick="resetApp(event)">&times;</button>
+                    </div>
+                    <div class="card-body">
+                        <p style="margin-bottom: 24px; font-style: italic; opacity: 0.9;">In deze synthesefase breng je de geanalyseerde aspecten samen om tot de diepere betekenislaag te komen.</p>
+                        <div class="accordion-group">
+                            <div class="accordion-item">
+                                <div class="accordion-header" onclick="toggleAccordion(this)">
+                                    <h4>Bedoelde versus Waargenomen Betekenis</h4>
+                                    <span class="arrow">&#9662;</span>
+                                </div>
+                                <div class="accordion-content">
+                                    <div class="accordion-content-inner">
+                                        <p>Maak een helder, kritisch onderscheid tussen:</p>
+                                        <ul>
+                                            <li><strong>De bedoelde betekenis:</strong> Wat wilde de kunstenaar oorspronkelijk overbrengen of uitdrukken? (Te verifiëren via bronnen zoals manifesten of brieven).</li>
+                                            <li><strong>De waargenomen betekenis:</strong> Welke betekenis en effecten roept het werk op bij de beschouwer of het publiek door de gekozen vormgeving?</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <div class="accordion-header" onclick="toggleAccordion(this)">
+                                    <h4>Breed Perspectief & Kritische Reflectie</h4>
+                                    <span class="arrow">&#9662;</span>
+                                </div>
+                                <div class="accordion-content">
+                                    <div class="accordion-content-inner">
+                                        <ul>
+                                            <li>Blijf kritisch: redeneer niet vanuit één spoor, maar weeg meerdere plausibele cultuurhistorische interpretaties af.</li>
+                                            <li>Onderscheid feiten van meningen en waardenoordelen. Controleer of bronvermeldingen of eigen aannames gekleurd zijn door vooroordelen.</li>
+                                            <li>Formuleer nieuwe, diepgaande vervolgvragen om tot originele inzichten te komen.</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="disciplines-container" id="disciplinesWrapper">
+            
+            <div class="discipline-card" id="disp-beeldend">
+                <div class="card-idle-view">
+                    <h3>Beeldend</h3>
+                    <p class="subtitle">Kleur • Vorm • Licht • Compositie</p>
+                </div>
+                <div class="card-expanded-view">
+                    <div class="card-header">
+                        <h3>Discipline: Beeldend</h3>
+                        <button class="close-btn" onclick="resetApp(event)">&times;</button>
+                    </div>
+                    <div class="card-body">
+                        <div class="accordion-group">
+                            <div class="accordion-item">
+                                <div class="accordion-header" onclick="toggleAccordion(this)">
+                                    <h4>Kleur & Vorm</h4>
+                                    <span class="arrow">&#9662;</span>
+                                </div>
+                                <div class="accordion-content">
+                                    <div class="accordion-content-inner">
+                                        <p><strong>Kleur:</strong> Kleursoort (primair, secundair, tertiair), verzadiging (zuiver vs. onzuiver), en kleurcontrasten (licht-donker, koud-warm, complementair).</p>
+                                        <p><strong>Vorm:</strong> Vormsoort (2D vs. 3D, hoekig vs. rond), karakter (geometrisch vs. organisch), open vs. gesloten structuren, abstract of figuratief.</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <div class="accordion-header" onclick="toggleAccordion(this)">
+                                    <h4>Licht & Compositie</h4>
+                                    <span class="arrow">&#9662;</span>
+                                </div>
+                                <div class="accordion-content">
+                                    <div class="accordion-content-inner">
+                                        <p><strong>Licht:</strong> Lichtbron (natuurlijk vs. kunstlicht), lichtrichting (meelicht, tegenlicht, zijlicht), contrast (clair-obscur) en schaduwwerking (eigen schaduw, slagschaduw) voor plasticiteit.</p>
+                                        <p><strong>Compositie:</strong> Vlakverdeling en grondvormen (horizontaal, verticaal, diagonaal, driehoek, centrale as, overall). Dynamiek (statisch vs. dynamisch), symmetrie en ritme.</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <div class="accordion-header" onclick="toggleAccordion(this)">
+                                    <h4>Ruimte, Materiaal & Techniek</h4>
+                                    <span class="arrow">&#9662;</span>
+                                </div>
+                                <div class="accordion-content">
+                                    <div class="accordion-content-inner">
+                                        <p><strong>Ruimtesuggestie:</strong> Overlapping, groot-klein contrast, atmosferisch perspectief, lijnperspectief (kikvors-, vogelvluchtperspectief).</p>
+                                        <p><strong>Materiaal/Techniek:</strong> Textuur (oppervlakte: glad, ruw, gepolijst), stofuitdrukking en hanteringswijze (schilderen: olieverf, fresco; boetseren, hakken, assemblage).</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="discipline-card" id="disp-architectuur">
+                <div class="card-idle-view">
+                    <h3>Architectuur</h3>
+                    <p class="subtitle">Grondvorm • Schaal • Constructie</p>
+                </div>
+                <div class="card-expanded-view">
+                    <div class="card-header">
+                        <h3>Discipline: Architectuur</h3>
+                        <button class="close-btn" onclick="resetApp(event)">&times;</button>
+                    </div>
+                    <div class="card-body">
+                        <div class="accordion-group">
+                            <div class="accordion-item">
+                                <div class="accordion-header" onclick="toggleAccordion(this)">
+                                    <h4>Vorm, Compositie & Schaal</h4>
+                                    <span class="arrow">&#9662;</span>
+                                </div>
+                                <div class="accordion-content">
+                                    <div class="accordion-content-inner">
+                                        <p><strong>Bouwvorm:</strong> Geometrisch (vierkant, kegel, bol) versus organische vloeivormen ('blob'). Centraalbouw (rond een middelpunt) versus langsbouw (axiaal).</p>
+                                        <p><strong>Gevelgeleding & Schaal:</strong> Symmetrie, ritme en vormrijm in vensters of zuilen. Schaal en proportie (menselijke maat, monumentaal, Gulden Snede) en relatie met de omgeving.</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <div class="accordion-header" onclick="toggleAccordion(this)">
+                                    <h4>Licht, Transparantie & Constructie</h4>
+                                    <span class="arrow">&#9662;</span>
+                                </div>
+                                <div class="accordion-content">
+                                    <div class="accordion-content-inner">
+                                        <p><strong>Ruimtelijke beleving:</strong> Natuurlijke lichtinval, plasticiteit en de wisselwerking tussen binnen en buiten middels transparante materialen of open volumes.</p>
+                                        <p><strong>Constructie:</strong> Bouwmaterialen (baksteen, beton, staal, glas). Constructieve systemen: dragende constructies (stapelbouw) versus skeletbouw (dragend frame met vrije gevelwanden).</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="discipline-card" id="disp-fotografie">
+                <div class="card-idle-view">
+                    <h3>Fotografie</h3>
+                    <p class="subtitle">Kadrering • Licht • Enscenering</p>
+                </div>
+                <div class="card-expanded-view">
+                    <div class="card-header">
+                        <h3>Discipline: Fotografie</h3>
+                        <button class="close-btn" onclick="resetApp(event)">&times;</button>
+                    </div>
+                    <div class="card-body">
+                        <div class="accordion-group">
+                            <div class="accordion-item">
+                                <div class="accordion-header" onclick="toggleAccordion(this)">
+                                    <h4>Compositie & Kadrering</h4>
+                                    <span class="arrow">&#9662;</span>
+                                </div>
+                                <div class="accordion-content">
+                                    <div class="accordion-content-inner">
+                                        <p><strong>Kadrering:</strong> Het frame en de beelduitsnede (close-up, medium, totaal). Wat is bewust binnengesloten of weggelaten?</p>
+                                        <p><strong>Visuele structuur:</strong> Lijnelementen, symmetrie, asymmetrie, de regel van derden, balans, ritme en focuspunten binnen het kader.</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <div class="accordion-header" onclick="toggleAccordion(this)">
+                                    <h4>Licht, Enscenering & Cameratechniek</h4>
+                                    <span class="arrow">&#9662;</span>
+                                </div>
+                                <div class="accordion-content">
+                                    <div class="accordion-content-inner">
+                                        <p><strong>Licht & Kleur:</strong> Hard vs. diffuus licht, lichtrichting, contrasten, reflecties. Keuze voor zwart-wit (tonen en grijswaarden) of specifieke kleurverzadiging.</p>
+                                        <p><strong>Enscenering:</strong> Registrerend/documentair (objectief aangetroffen realiteit) versus volledig geënsceneerd (geregisseerd concept, studio-art direction).</p>
+                                        <p><strong>Optica:</strong> Geringe vs. grote scherptediepte, cameraperspectief (ooghoogte, kikvors, vogelvlucht).</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="discipline-card" id="disp-film">
+                <div class="card-idle-view">
+                    <h3>Film</h3>
+                    <p class="subtitle">Cinematografie • Montage • Geluid</p>
+                </div>
+                <div class="card-expanded-view">
+                    <div class="card-header">
+                        <h3>Discipline: Film</h3>
+                        <button class="close-btn" onclick="resetApp(event)">&times;</button>
+                    </div>
+                    <div class="card-body">
+                        <div class="accordion-group">
+                            <div class="accordion-item">
+                                <div class="accordion-header" onclick="toggleAccordion(this)">
+                                    <h4>Cinematografie (Cameravoering)</h4>
+                                    <span class="arrow">&#9662;</span>
+                                </div>
+                                <div class="accordion-content">
+                                    <div class="accordion-content-inner">
+                                        <p><strong>Perspectief & Standpunt:</strong> Neutraal, kikkerperspectief, vogelperspectief. Objectieve vs. subjectieve camerablik (POV).</p>
+                                        <p><strong>Afstand & Beweging:</strong> Close-up, medium shot, long shot. Camerabewegingen zoals pan (horizontaal), tilt (verticaal) en tracking/dolly shots.</p>
+                                        <p><strong>Scherpstelling:</strong> Focus-pulling of dieptescherpte (deep focus) om lagen gelijktijdig te tonen.</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <div class="accordion-header" onclick="toggleAccordion(this)">
+                                    <h4>Montage & Beeldovergangen</h4>
+                                    <span class="arrow">&#9662;</span>
+                                </div>
+                                <div class="accordion-content">
+                                    <div class="accordion-content-inner">
+                                        <p><strong>Overgangen:</strong> Harde las/knip, overvloeier (dissolve), fade-in, fade-out, of montage op vormrijm.</p>
+                                        <p><strong>Montagestijl:</strong> Continuïteitsmontage (onzichtbaar, handhaving van de 180-graden-regel) versus discontinuïteitsmontage (jump-cuts, vervreemding), parallelmontage (gelijktijdige verhaallijnen afwisselen).</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <div class="accordion-header" onclick="toggleAccordion(this)">
+                                    <h4>Art-Direction & Geluid</h4>
+                                    <span class="arrow">&#9662;</span>
+                                </div>
+                                <div class="accordion-content">
+                                    <div class="accordion-content-inner">
+                                        <p><strong>Art-Direction:</strong> Sfeerontwerp via set, locaties, belichtingstype (high-key vs. low-key), kostuum, rekwisieten en grime.</p>
+                                        <p><strong>Geluid:</strong> Diegetisch geluid (bron hoort bij de filmwereld, bijv. dialogen) versus non-diegetisch geluid (toegevoegd, bijv. filmscore of voice-over). Gebruik van een 'Leitmotiv'.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="discipline-card" id="disp-muziek">
+                <div class="card-idle-view">
+                    <h3>Muziek</h3>
+                    <p class="subtitle">Melodie • Ritme • Timbre • Vorm</p>
+                </div>
+                <div class="card-expanded-view">
+                    <div class="card-header">
+                        <h3>Discipline: Muziek</h3>
+                        <button class="close-btn" onclick="resetApp(event)">&times;</button>
+                    </div>
+                    <div class="card-body">
+                        <div class="accordion-group">
+                            <div class="accordion-item">
+                                <div class="accordion-header" onclick="toggleAccordion(this)">
+                                    <h4>Toonhoogte, Melodie & Harmonie</h4>
+                                    <span class="arrow">&#9662;</span>
+                                </div>
+                                <div class="accordion-content">
+                                    <div class="accordion-content-inner">
+                                        <p><strong>Melodie & Samenklank:</strong> Opeenvolging van toonhoogtes die een muzikale zin vormen. Harmonieën kunnen consonant (stabiel, welluidend) of dissonant (spanningsvol, wringend) zijn.</p>
+                                        <p><strong>Textuur:</strong> Eenstemmig versus meerstemmig; homofonie (hoofdstem domineert, rest begeleidt) versus polyfonie (meerdere zelfstandige melodische lijnen vlechtend door elkaar).</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <div class="accordion-header" onclick="toggleAccordion(this)">
+                                    <h4>Tijd: Maat, Ritme & Tempo</h4>
+                                    <span class="arrow">&#9662;</span>
+                                </div>
+                                <div class="accordion-content">
+                                    <div class="accordion-content-inner">
+                                        <p><strong>Metrum:</strong> Regelmatige indeling van tijd via maatsoorten (2/4 mars, 3/4 wals, 4/4 pop/tango). Ritme omvat de specifieke patronen binnen de maat. Syncopen verleggen het accent buiten de tel.</p>
+                                        <p><strong>Tempo:</strong> Snelheid uitgedrukt in BPM of Italiaanse termen (Largo, Andante, Moderato, Allegro, Presto). Tempowisselingen (accelerando, ritardando).</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <div class="accordion-header" onclick="toggleAccordion(this)">
+                                    <h4>Dynamiek, Klankkleur & Vorm</h4>
+                                    <span class="arrow">&#9662;</span>
+                                </div>
+                                <div class="accordion-content">
+                                    <div class="accordion-content-inner">
+                                        <p><strong>Dynamiek:</strong> Klanksterkte van zacht (piano) tot hard (forte), crescendo en decrescendo.</p>
+                                        <p><strong>Klankkleur (Timbre):</strong> Het karakteristieke geluid van stemmen of instrumenten (helder, vol, zwaar) en de bezetting (strijkorkest, popband, koor).</p>
+                                        <p><strong>Vorm:</strong> Macrostructuur opgebouwd uit motieven en thema's (bijv. songstructuur: intro-couplet-refrein-bridge, of symfonische delen).</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="discipline-card" id="disp-dans">
+                <div class="card-idle-view">
+                    <h3>Dans</h3>
+                    <p class="subtitle">Ruimte • Tijd • Kracht • Choreografie</p>
+                </div>
+                <div class="card-expanded-view">
+                    <div class="card-header">
+                        <h3>Discipline: Dans</h3>
+                        <button class="close-btn" onclick="resetApp(event)">&times;</button>
+                    </div>
+                    <div class="card-body">
+                        <div class="accordion-group">
+                            <div class="accordion-item">
+                                <div class="accordion-header" onclick="toggleAccordion(this)">
+                                    <h4>Dansante Middelen (Ruimte, Tijd, Kracht)</h4>
+                                    <span class="arrow">&#9662;</span>
+                                </div>
+                                <div class="accordion-content">
+                                    <div class="accordion-content-inner">
+                                        <p><strong>Ruimte:</strong> Richtingen (voor/achter/zijwaarts), hoogtelagen (laag op de grond, midden staand, hoog springend) en ruimtelijke patronen (cirkel, spiraal, rij) en lichaamsvormen.</p>
+                                        <p><strong>Tijd:</strong> Duur, tempo, maat en ritmische patronen van de beweging.</p>
+                                        <p><strong>Kracht:</strong> Spierspanning (tonus: krachtig/rigide vs. ontspannen/vloeiend), gewicht (vallen/rollen vs. gewichtsloos springen) en de fysieke impuls/aanzet.</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <div class="accordion-header" onclick="toggleAccordion(this)">
+                                    <h4>Compositie & Theatermiddelen</h4>
+                                    <span class="arrow">&#9662;</span>
+                                </div>
+                                <div class="accordion-content">
+                                    <div class="accordion-content-inner">
+                                        <p><strong>Choreografie:</strong> Het structureel vastleggen van dansmateriaal (voortkomend uit improvisatie of vaste codes).</p>
+                                        <p><strong>Theatervormgeving in dans:</strong> De actieve wisselwerking met toneelbeeld, kostuums (bewegingsvrijheid) en dramatische belichting.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="discipline-card" id="disp-drama">
+                <div class="card-idle-view">
+                    <h3>Drama</h3>
+                    <p class="subtitle">Speelstijl • Mise-en-scène • Theaterbeeld</p>
+                </div>
+                <div class="card-expanded-view">
+                    <div class="card-header">
+                        <h3>Discipline: Drama / Theater</h3>
+                        <button class="close-btn" onclick="resetApp(event)">&times;</button>
+                    </div>
+                    <div class="card-body">
+                        <div class="accordion-group">
+                            <div class="accordion-item">
+                                <div class="accordion-header" onclick="toggleAccordion(this)">
+                                    <h4>Theaterspel & Speelstijl</h4>
+                                    <span class="arrow">&#9662;</span>
+                                </div>
+                                <div class="accordion-content">
+                                    <div class="accordion-content-inner">
+                                        <p><strong>Acteurshantering:</strong> Fysieke expressie (lichaamshouding, gebaren, mimiek) en stemgebruik (volume, intonatie, articulatie, tempo, stiltes).</p>
+                                        <p><strong>Speelstijl:</strong> De theatrale code, zoals realistisch (psychologisch inlevend), gestileerd (melodramatisch), episch (vervreemdend/Brecht), of absurdistisch.</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <div class="accordion-header" onclick="toggleAccordion(this)">
+                                    <h4>Mise-en-scène & Theatervormgeving</h4>
+                                    <span class="arrow">&#9662;</span>
+                                </div>
+                                <div class="accordion-content">
+                                    <div class="accordion-content-inner">
+                                        <p><strong>Mise-en-scène:</strong> De ruimtelijke plaatsing en dynamische verplaatsing van de acteurs op het speelvlak ten opzichte van elkaar en het decor.</p>
+                                        <p><strong>Theatervormgeving (Podium):</strong> De materiële opbouw van het toneelbeeld via decorontwerp, kostuums, grime, hairstyling, functionele rekwisieten/attributen, belichting en enscenering.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const container = document.getElementById('appContainer');
+            const phaseCards = document.querySelectorAll('.phase-card');
+            const disciplineCards = document.querySelectorAll('.discipline-card');
+
+            // --- KLIK OP EEN FASE ---
+            phaseCards.forEach(card => {
+                card.addEventListener('click', (e) => {
+                    if (e.target.closest('.close-btn')) return;
+                    
+                    // Zet de hoofd-appmodus direct om naar Fase-modus
+                    container.className = 'app-container state-phase-active';
+                    
+                    // Reset discipline-kaarten (zodat ze onderaan netjes als gelijke tabbladen schalen)
+                    disciplineCards.forEach(c => c.classList.remove('expanded', 'collapsed'));
+                    
+                    // Schaal de fasen onderling
+                    phaseCards.forEach(c => {
+                        if (c === card) {
+                            c.classList.add('expanded');
+                            c.classList.remove('collapsed');
+                        } else {
+                            c.classList.add('collapsed');
+                            c.classList.remove('expanded');
+                        }
+                    });
+                });
+            });
+
+            // --- KLIK OP EEN DISCIPLINE (Werkt ook direct vanuit een geopende fase!) ---
+            disciplineCards.forEach(card => {
+                card.addEventListener('click', (e) => {
+                    if (e.target.closest('.close-btn')) return;
+                    
+                    // Zet de hoofd-appmodus direct om naar Discipline-modus
+                    container.className = 'app-container state-discipline-active';
+                    
+                    // Reset fase-kaarten (zodat ze bovenaan netjes als gelijke tabbladen schalen)
+                    phaseCards.forEach(c => c.classList.remove('expanded', 'collapsed'));
+                    
+                    // Schaal de disciplines onderling
+                    disciplineCards.forEach(c => {
+                        if (c === card) {
+                            c.classList.add('expanded');
+                            c.classList.remove('collapsed');
+                        } else {
+                            c.classList.add('collapsed');
+                            c.classList.remove('expanded');
+                        }
+                    });
+                });
+            });
+        });
+
+        // Sluitknop-logica (Keert direct terug naar het 50/50 homescherm)
+        function resetApp(event) {
+            event.stopPropagation(); // Voorkom dat de kaart per ongeluk direct weer opent
+            const container = document.getElementById('appContainer');
+            container.className = 'app-container state-home';
+            
+            document.querySelectorAll('.phase-card, .discipline-card').forEach(card => {
+                card.classList.remove('expanded', 'collapsed');
+            });
+
+            // Sluit ook direct alle geopende sub-accordeons voor een schone lei
+            document.querySelectorAll('.accordion-item.active').forEach(item => {
+                item.classList.remove('active');
+                item.querySelector('.accordion-content').style.maxHeight = null;
+            });
+        }
+
+        // Sub-accordeon open/dicht Toggle Logica
+        function toggleAccordion(header) {
+            const item = header.parentElement;
+            const content = item.querySelector('.accordion-content');
+            const group = item.parentElement;
+            
+            // Sluit eventuele andere open accordeons binnen hetzelfde geopende paneel
+            group.querySelectorAll('.accordion-item.active').forEach(sibling => {
+                if (sibling !== item) {
+                    sibling.classList.remove('active');
+                    sibling.querySelector('.accordion-content').style.maxHeight = null;
+                }
+            });
+
+            // Open/sluit het geselecteerde item
+            item.classList.toggle('active');
+            if (item.classList.contains('active')) {
+                content.style.maxHeight = content.scrollHeight + "px";
+            } else {
+                content.style.maxHeight = null;
+            }
+        }
+    </script>
+</body>
+</html>
